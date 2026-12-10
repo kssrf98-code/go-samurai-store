@@ -15,9 +15,15 @@ import (
 
 	"github.com/kssrf98-code/go-samurai-store/backend/internal/database"
 	"github.com/kssrf98-code/go-samurai-store/backend/internal/handler"
+	"github.com/kssrf98-code/go-samurai-store/backend/internal/middleware"
 )
 
 func main() {
+	// 環境変数JWT_SECRETが設定されているか確認する
+	if os.Getenv("JWT_SECRET") == "" {
+		log.Fatal("エラー: 環境変数JWT_SECRETが設定されていません")
+	}
+
 	// マイグレーションを実行する
 	runMigration()
 
@@ -60,6 +66,41 @@ func main() {
 		})
 
 		api.GET("/products", handler.GetProductsHandler)
+		api.GET("/products/:id", handler.GetProductByIDHandler)
+		api.GET("/home", handler.GetHomePageProductsHandler)
+		api.GET("/products/:id/reviews", handler.GetReviewsHandler)
+		api.POST("/users", handler.RegisterUserHandler)
+		api.POST("/orders/webhook", handler.StripeWebhookHandler)
+
+		auth := api.Group("/auth")
+		{
+			auth.POST("/login", handler.LoginHandler)
+			auth.POST("/logout", handler.LogoutHandler)
+		}
+
+		// 認証が必要なルートグループ
+		// これらのルートは、先にミドルウェア関数AuthMiddlewareが実行される
+		authorized := api.Group("/")
+		authorized.Use(middleware.AuthMiddleware())
+		{
+			authorized.GET("/users/me", handler.GetUserMeHandler)
+			authorized.PUT("/users", handler.UpdateUserHandler)
+			authorized.PUT("/users/password", handler.UpdatePasswordHandler)
+			authorized.POST("/orders/checkout", handler.CreateCheckoutSessionHandler)
+			authorized.GET("/orders", handler.GetOrdersHandler)
+			authorized.POST("/products/:id/reviews", handler.CreateReviewHandler)
+		}
+
+		// 管理者権限が必要なルートグループ
+		// これらのルートは、先にミドルウェア関数AuthMiddlewareとAdminAuthMiddlewareが実行される
+		admin := api.Group("/")
+		admin.Use(middleware.AuthMiddleware())
+		admin.Use(middleware.AdminAuthMiddleware())
+		{
+			admin.POST("/products", handler.AdminCreateProductHandler)
+			admin.PUT("/products/:id", handler.AdminUpdateProductHandler)
+			admin.DELETE("/products/:id", handler.AdminDeleteProductHandler)
+		}
 	}
 
 	// Ginサーバーをポート8080で起動する

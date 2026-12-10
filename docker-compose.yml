@@ -40,6 +40,11 @@ services:
     environment:
       # .envファイルからDB接続情報を読み込む
       DB_DSN: ${DB_DSN}
+      # .envファイルからJWTの秘密鍵を読み込む
+      JWT_SECRET: ${JWT_SECRET}
+      # .envファイルからStripeのシークレットキーとStripe Webhookの署名シークレットを読み込む
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
     depends_on:
       # dbサービスの「健康診断OK（healthy）」を待ってからbackendサービスを起動する
       db:
